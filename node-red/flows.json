@@ -1,0 +1,422 @@
+[
+    {
+        "id": "f6f2187d.f17ca8",
+        "type": "tab",
+        "label": "telemetria_motor",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "15c9e499bff317e5",
+        "type": "tab",
+        "label": "Teste de Latência",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "bb24944167412608",
+        "type": "junction",
+        "z": "15c9e499bff317e5",
+        "x": 580,
+        "y": 560,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "2fda3e82b3e6c463",
+        "type": "mqtt-broker",
+        "name": "",
+        "broker": "39dee4b9ba64439997bc849ccebd56fb.s1.eu.hivemq.cloud",
+        "port": "8883",
+        "tls": "",
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": true,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "82577bec10821124",
+        "type": "influxdb",
+        "hostname": "https://us-east-1-1.aws.cloud2.influxdata.com",
+        "port": 8086,
+        "protocol": "http",
+        "database": "database",
+        "name": "",
+        "usetls": false,
+        "tls": "",
+        "influxdbVersion": "2.0",
+        "url": "https://us-east-1-1.aws.cloud2.influxdata.com",
+        "timeout": 10,
+        "rejectUnauthorized": true
+    },
+    {
+        "id": "00bd5dbcdbfda528",
+        "type": "influxdb",
+        "hostname": "127.0.0.1",
+        "port": 8086,
+        "protocol": "http",
+        "database": "database",
+        "name": "",
+        "usetls": false,
+        "tls": "",
+        "influxdbVersion": "2.0",
+        "url": "http://InfluxDB:8086",
+        "timeout": 10,
+        "rejectUnauthorized": true
+    },
+    {
+        "id": "15fd3dd4780d7d4e",
+        "type": "debug",
+        "z": "f6f2187d.f17ca8",
+        "name": "debug",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 550,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "9f4f2fc36718b96e",
+        "type": "mqtt in",
+        "z": "f6f2187d.f17ca8",
+        "name": "HiveMQ Cloud",
+        "topic": "tcc/motor/telemetria",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "2fda3e82b3e6c463",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 160,
+        "y": 80,
+        "wires": [
+            [
+                "c6ba53eb168e80ba"
+            ]
+        ]
+    },
+    {
+        "id": "6cf017fed0f18e61",
+        "type": "influxdb out",
+        "z": "f6f2187d.f17ca8",
+        "influxdb": "00bd5dbcdbfda528",
+        "name": "InfluxDB Desktop",
+        "measurement": "grandezas_eletricas",
+        "precision": "",
+        "retentionPolicy": "",
+        "database": "database",
+        "precisionV18FluxV20": "ms",
+        "retentionPolicyV18Flux": "",
+        "org": "UNIAVAN",
+        "bucket": "monitoramento_motores",
+        "x": 590,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "c6ba53eb168e80ba",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "Tratamento do payload",
+        "func": "// ========================= NODE-RED FUNCTION =========================\n\nconst raw = msg.payload.toString().trim().split(\",\");\n\n// Valida quantidade de campos\nif (raw.length !== 13) {\n    node.error(`[ERRO] Payload inválido. Recebidos ${raw.length}, esperado 13`);\n    return null;\n}\n\n// Converte campos para número\nconst d = raw.map(v => parseFloat(v));\n\n// Verifica leitura inválida\nfunction campoInvalido(v) {\n    return Number.isNaN(v) || v === -1;\n}\n\n// Retorna null se o valor for inválido\nfunction valor(v) {\n    return campoInvalido(v) ? null : v;\n}\n\n// Flags de validade das fases\nconst valido_r = d[9] === 1;\nconst valido_s = d[10] === 1;\nconst valido_t = d[11] === 1;\n\n// Campos enviados ao InfluxDB\nlet fields = {\n    // Fase R\n    tensao_r: valido_r ? valor(d[0]) : null,\n    corrente_r: valido_r ? valor(d[1]) : null,\n    potencia_r: valido_r ? valor(d[2]) : null,\n\n    // Fase S\n    tensao_s: valido_s ? valor(d[3]) : null,\n    corrente_s: valido_s ? valor(d[4]) : null,\n    potencia_s: valido_s ? valor(d[5]) : null,\n\n    // Fase T\n    tensao_t: valido_t ? valor(d[6]) : null,\n    corrente_t: valido_t ? valor(d[7]) : null,\n    potencia_t: valido_t ? valor(d[8]) : null,\n\n    // Flags de validade\n    valido_r: d[9],\n    valido_s: d[10],\n    valido_t: d[11],\n\n    // RSSI\n    rssi: Number.isFinite(d[12]) ? Math.round(d[12]) : null\n};\n\n// Calcula potência total somente se as três fases forem válidas\nif (\n    fields.potencia_r !== null &&\n    fields.potencia_s !== null &&\n    fields.potencia_t !== null\n) {\n    fields.potencia_total =\n        fields.potencia_r +\n        fields.potencia_s +\n        fields.potencia_t;\n} else {\n    fields.potencia_total = null;\n}\n\n// Remove campos nulos antes de enviar ao InfluxDB\nfor (const key in fields) {\n    if (fields[key] === null) {\n        delete fields[key];\n    }\n}\n\n// Tags do InfluxDB\nlet tags = {\n    dispositivo: \"ESP32_TCC_UNIAVAN\",\n    tipo_carga: \"motor_eletrico\"\n};\n\n// Saída para o nó InfluxDB\nmsg.payload = [fields, tags];\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 360,
+        "y": 220,
+        "wires": [
+            [
+                "15fd3dd4780d7d4e",
+                "6cf017fed0f18e61"
+            ]
+        ]
+    },
+    {
+        "id": "ce9b9609cc4b42ab",
+        "type": "mqtt in",
+        "z": "f6f2187d.f17ca8",
+        "name": "Status do Sistema",
+        "topic": "tcc/motor/status",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "2fda3e82b3e6c463",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 130,
+        "y": 400,
+        "wires": [
+            [
+                "3b5f3d8b0943ac66"
+            ]
+        ]
+    },
+    {
+        "id": "9511a834bf2f664a",
+        "type": "debug",
+        "z": "f6f2187d.f17ca8",
+        "name": "debug",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 450,
+        "y": 480,
+        "wires": []
+    },
+    {
+        "id": "3b5f3d8b0943ac66",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "LWT",
+        "func": "// =============================================\n// STATUS LWT (Last Will and Testament)\n// =============================================\n\n// Converte o payload recebido para texto, remove espaços extras e padroniza o conteúdo para letras minúsculas.\nconst status = msg.payload.toString().trim().toLowerCase();\n\n// Campo numérico utilizado para representar o estado operacional do ESP32.\n// 1 = dispositivo online\n// 0 = dispositivo offline\nlet fields = {\n    esp_online: (status === \"online\") ? 1 : 0\n};\n\n// Tag utilizada para identificação do dispositivo\nlet tags = {\n    dispositivo: \"ESP32_TCC_UNIAVAN\"\n};\n\n// Estrutura a mensagem no formato esperado pelo nó InfluxDB.\nmsg.payload = [fields, tags];\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 290,
+        "y": 540,
+        "wires": [
+            [
+                "9511a834bf2f664a",
+                "54b6ec98ff39d3c2"
+            ]
+        ]
+    },
+    {
+        "id": "54b6ec98ff39d3c2",
+        "type": "influxdb out",
+        "z": "f6f2187d.f17ca8",
+        "influxdb": "00bd5dbcdbfda528",
+        "name": "InfluxDB Desktop",
+        "measurement": "status_esp32",
+        "precision": "",
+        "retentionPolicy": "",
+        "database": "database",
+        "precisionV18FluxV20": "ms",
+        "retentionPolicyV18Flux": "",
+        "org": "UNIAVAN",
+        "bucket": "monitoramento_motores",
+        "x": 490,
+        "y": 620,
+        "wires": []
+    },
+    {
+        "id": "45155f2bbff28056",
+        "type": "debug",
+        "z": "15c9e499bff317e5",
+        "name": "debug",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 710,
+        "y": 320,
+        "wires": []
+    },
+    {
+        "id": "efe453c0622c8e57",
+        "type": "mqtt in",
+        "z": "15c9e499bff317e5",
+        "name": "HiveMQ Cloud",
+        "topic": "tcc/motor/latencia",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "2fda3e82b3e6c463",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 160,
+        "y": 240,
+        "wires": [
+            [
+                "7d1b345f3da4d02f"
+            ]
+        ]
+    },
+    {
+        "id": "7d1b345f3da4d02f",
+        "type": "function",
+        "z": "15c9e499bff317e5",
+        "name": "Tratamento otimizado",
+        "func": "// ============================================================\n// NODE-RED FUNCTION - TESTE DE LATÊNCIA INTERNA\n// ESP32 → MQTT → Node-RED → InfluxDB\n//\n// Payload CSV esperado:\n// seq,timestamp_esp_ms,tensao,corrente,potencia,rssi\n// ============================================================\n\n// Timestamp no instante de recepção/processamento no Node-RED\nconst timestampNodeMs = Date.now();\n// Recebe payload CSV\nconst raw = msg.payload.toString().trim().split(\",\");\n// Validação da quantidade de campos\nif (raw.length < 6) {\n    node.error(\"[ERRO] Payload incompleto. Recebidos \" + raw.length + \", esperado 6\");\n    return null;\n}\n// Conversões\nconst seq = parseInt(raw[0]);\nconst timestampEspMs = Number(raw[1]);\nconst tensao = parseFloat(raw[2]);\nconst corrente = parseFloat(raw[3]);\nconst potencia = parseFloat(raw[4]);\nconst rssi = Math.round(parseFloat(raw[5]));\n// Validação básica\nif (Number.isNaN(seq) || Number.isNaN(timestampEspMs)) {\n    node.error(\"[ERRO] seq ou timestamp_esp_ms inválido.\");\n    return null;\n}\n// Cálculo principal da latência\nconst latenciaMs = timestampNodeMs - timestampEspMs;\n// Proteção contra erro de sincronismo NTP\nif (latenciaMs < 0 || latenciaMs > 60000) {\n    node.warn(`[AVISO] Latencia fora do esperado: ${latenciaMs} ms. Verificar sincronismo NTP.`);\n}\n// Função auxiliar\nfunction valor(v) {\n    return Number.isNaN(v) || v === -1 ? null : v;\n}\n// Campos para InfluxDB\nlet fields = {\n    seq: seq,\n    timestamp_esp_ms: timestampEspMs,\n    timestamp_node_ms: timestampNodeMs,\n    latencia_ms: latenciaMs,\n    tensao: valor(tensao),\n    corrente: valor(corrente),\n    potencia: valor(potencia),\n    rssi: Number.isNaN(rssi) ? null : rssi\n};\n// Tags para InfluxDB\nlet tags = {\n    dispositivo: \"ESP32_TCC_UNIAVAN\",\n    experimento: \"latencia_interna\",\n};\n\n// Saída para o nó InfluxDB\nmsg.payload = [fields, tags];\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 440,
+        "y": 240,
+        "wires": [
+            [
+                "45155f2bbff28056"
+            ]
+        ]
+    },
+    {
+        "id": "3deb4bb62b489375",
+        "type": "mqtt in",
+        "z": "15c9e499bff317e5",
+        "name": "Status do Sistema",
+        "topic": "tcc/motor/status_latencia",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "2fda3e82b3e6c463",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 550,
+        "y": 560,
+        "wires": [
+            [
+                "8f0e76a2e5d920c5"
+            ]
+        ]
+    },
+    {
+        "id": "4064dc0d1777557f",
+        "type": "debug",
+        "z": "15c9e499bff317e5",
+        "name": "debug",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 950,
+        "y": 560,
+        "wires": []
+    },
+    {
+        "id": "8f0e76a2e5d920c5",
+        "type": "function",
+        "z": "15c9e499bff317e5",
+        "name": "LWT",
+        "func": "// =============================================\n// NODE-RED - STATUS LWT - Last Will and Testament\n// =============================================\n\nconst status = msg.payload.toString().trim().toLowerCase();\n\nlet fields = {\n    esp_online: (status === \"online\") ? 1 : 0\n};\n\nlet tags = {\n    dispositivo: \"ESP32_TCC_UNIAVAN\"\n};\n\nmsg.payload = [fields, tags];\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 750,
+        "y": 560,
+        "wires": [
+            [
+                "4064dc0d1777557f"
+            ]
+        ]
+    },
+    {
+        "id": "75647751bd0d53c8",
+        "type": "influxdb out",
+        "z": "15c9e499bff317e5",
+        "influxdb": "82577bec10821124",
+        "name": "InfluxDB Cloud (Latência)",
+        "measurement": "grandezas_eletricas",
+        "precision": "",
+        "retentionPolicy": "",
+        "database": "database",
+        "precisionV18FluxV20": "us",
+        "retentionPolicyV18Flux": "",
+        "org": "TechPump",
+        "bucket": "teste_latencia",
+        "x": 730,
+        "y": 120,
+        "wires": [],
+        "info": "bucket para teste de latencia"
+    },
+    {
+        "id": "6e430f1f04acd767",
+        "type": "influxdb out",
+        "z": "15c9e499bff317e5",
+        "influxdb": "82577bec10821124",
+        "name": "InfluxDB Cloud",
+        "measurement": "grandezas_eletricas",
+        "precision": "",
+        "retentionPolicy": "",
+        "database": "database",
+        "precisionV18FluxV20": "us",
+        "retentionPolicyV18Flux": "",
+        "org": "TechPump",
+        "bucket": "monitoramento_motores",
+        "x": 160,
+        "y": 680,
+        "wires": []
+    },
+    {
+        "id": "e8b79361675abcf2",
+        "type": "influxdb out",
+        "z": "15c9e499bff317e5",
+        "influxdb": "82577bec10821124",
+        "name": "InfluxDB Cloud",
+        "measurement": "status_esp32",
+        "precision": "",
+        "retentionPolicy": "",
+        "database": "database",
+        "precisionV18FluxV20": "us",
+        "retentionPolicyV18Flux": "",
+        "org": "TechPump",
+        "bucket": "monitoramento_motores",
+        "x": 160,
+        "y": 600,
+        "wires": []
+    },
+    {
+        "id": "a1fa8874847b911e",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-contrib-influxdb": "0.7.0"
+        }
+    }
+]

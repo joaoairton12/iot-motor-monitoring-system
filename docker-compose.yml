@@ -1,0 +1,68 @@
+version: '3.9'
+
+services:
+
+  influxdb:
+    image: influxdb:2.7
+    container_name: influxdb
+    restart: unless-stopped
+
+    ports:
+      - "8086:8086"
+
+    volumes:
+      - influxdb-data:/var/lib/influxdb2
+
+    networks:
+      - monitoramento
+
+
+  nodered:
+    image: nodered/node-red:latest
+    container_name: nodered
+
+    restart: unless-stopped
+
+    ports:
+      - "1880:1880"
+
+    volumes:
+      - ./node-red:/data
+
+    depends_on:
+      - influxdb
+
+    networks:
+      - monitoramento
+
+
+  grafana:
+    image: grafana/grafana:latest
+
+    container_name: grafana
+
+    restart: unless-stopped
+
+    ports:
+      - "3000:3000"
+
+    volumes:
+      - grafana-data:/var/lib/grafana
+
+    depends_on:
+      - influxdb
+
+    networks:
+      - monitoramento
+
+
+networks:
+
+  monitoramento:
+
+
+volumes:
+
+  influxdb-data:
+
+  grafana-data:
