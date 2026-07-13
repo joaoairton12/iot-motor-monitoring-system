@@ -34,9 +34,61 @@ O protótipo utiliza o ESP32 como unidade principal de processamento e comunica�
 
 ## 3. Conexões Elétricas
 
-Os módulos PZEM-004T devem ser conectados ao ESP32 utilizando comunicação serial UART.
+Todos os módulos PZEM-004T são fornecidos de fábrica com o endereço Modbus padrão `0xF8`. Para que três módulos operem simultaneamente no mesmo barramento UART, cada um deve receber um endereço único. Essa configuração é realizada uma única vez por módulo, antes da montagem final.
 
-Cada módulo é responsável pela medição de uma fase do sistema monitorado.
+O procedimento deve ser executado com **apenas um módulo PZEM conectado ao ESP32 por vez**. Se dois ou mais módulos estiverem conectados durante a alteração, todos receberão o mesmo endereço, invalidando a configuração.
+
+### Procedimento
+
+1. Conectar apenas o primeiro módulo PZEM ao ESP32 (pinos RX2 e TX2).
+2. Abrir a Arduino IDE e carregar o sketch abaixo.
+3. Desconectar o módulo configurado.
+4. Conectar o próximo módulo e repetir o processo alterando o endereço.
+
+```cpp
+#include <PZEM004Tv30.h>
+
+// =================== CONFIGURAÇÕES ===================
+#define PZEM_RX_PIN     16
+#define PZEM_TX_PIN     17
+#define PZEM_SERIAL     Serial2
+
+#define ENDERECO_ATUAL  0xF8      // Endereço de fábrica
+#define NOVO_ENDERECO   0x03      // Alterar o endereço para cada módulo
+
+PZEM004Tv30 pzem(PZEM_SERIAL, PZEM_RX_PIN, PZEM_TX_PIN, ENDERECO_ATUAL);
+// ====================================================
+
+void setup() {
+  Serial.begin(115200);
+  delay(2000);
+
+  Serial.println("=== INICIANDO ALTERAÇÃO DE ENDEREÇO ===");
+
+  Serial.print("Endereço atual do sensor: 0x");
+  Serial.println(pzem.readAddress(), HEX);
+
+  Serial.println("Tentando alterar endereço...");
+
+  if (pzem.setAddress(NOVO_ENDERECO)) {
+    Serial.println("Sucesso! Endereço alterado.");
+    Serial.print(" Novo endereço: 0x");
+    Serial.println(NOVO_ENDERECO, HEX);
+  } else {
+    Serial.println("Falha ao alterar endereço.");
+    Serial.println("Verifique as conexões e alimentação.");
+  }
+
+  delay(1000);
+
+  Serial.print("Endereço lido: 0x");
+  Serial.println(pzem.readAddress(), HEX);
+  Serial.println("=== FIM DO PROCESSO ===");
+}
+
+void loop() {
+}
+```
 
 <p align="center">
   <img src="circuito_eletrico.png" width="600">
@@ -187,51 +239,68 @@ A comunicação estará funcionando corretamente quando o monitor serial indicar
 
 ---
 
-## 8. Preparação da Infraestrutura Local com Docker
+## 9. Implantação da Infraestrutura com Docker Compose
 
-Os serviços Node-RED, InfluxDB e Grafana foram executados localmente por meio de contêineres Docker.
+A infraestrutura utilizada no projeto é composta pelos serviços Node-RED, InfluxDB e Grafana, executados em contêineres Docker.
 
-Essa abordagem facilita a implantação, organização e reprodução do ambiente.
+Toda a configuração necessária para criação dos serviços está definida no arquivo `docker-compose.yml`, localizado na raiz do projeto.
 
----
+Antes de prosseguir, certifique-se de que o Docker Desktop esteja em execução e que o terminal esteja aberto na pasta raiz do projeto.
 
-## 9. Criação da Rede Docker
-
-Criar uma rede Docker para permitir que os contêineres se comuniquem entre si:
+Para iniciar toda a infraestrutura, execute o comando:
 
 ```bash
-docker network create rede_docker
+docker compose up -d
 ```
 
-Isso permite que os serviços acessem uns aos outros pelo nome do contêiner.
+Ao executar esse comando, o Docker Compose realizará automaticamente:
+
+- download das imagens necessárias (caso ainda não estejam disponíveis localmente);
+- criação da rede Docker utilizada pelos serviços;
+- criação dos volumes persistentes;
+- criação e inicialização dos contêineres do Node-RED, InfluxDB e Grafana;
+- configuração da comunicação entre os serviços.
+
+Após a conclusão da implantação, verifique se todos os contêineres estão em execução utilizando o comando:
+
+```bash
+docker ps
+```
+
+A saída deverá apresentar os seguintes contêineres:
+
+```text
+CONTAINER ID   IMAGE                  NAME
+xxxxxxxxxxxx   influxdb:2.7           influxdb
+xxxxxxxxxxxx   nodered/node-red       nodered
+xxxxxxxxxxxx   grafana/grafana        grafana
+```
+
+Caso todos os contêineres estejam em execução, a infraestrutura estará pronta para as etapas de configuração do InfluxDB, Node-RED e Grafana.
+
+Os serviços poderão ser acessados pelos seguintes endereços:
+
+| Serviço | Endereço |
+|---------|----------|
+| InfluxDB | http://localhost:8086 |
+| Node-RED | http://localhost:1880 |
+| Grafana | http://localhost:3000 |
+
+Para interromper todos os serviços, execute:
+
+```bash
+docker compose down
+```
+
+Caso seja necessário reiniciar a infraestrutura posteriormente, basta executar novamente:
+
+```bash
+docker compose up -d
+```
 
 ---
 
-## 10. Implantação dos Serviços em Docker
-
-Os serviços utilizados no projeto foram executados em contêineres Docker utilizando imagens oficiais disponíveis no Docker Hub. O procedimento de instalação é semelhante para todos os componentes da arquitetura. A Figura X apresenta o processo de download da imagem do Node-RED por meio da interface gráfica do Docker Desktop.
-
-<p align="center">
-  <img src="docker-hub.png" width="900">
-</p>
-
-### 10.1 Exemplo de Download de Imagem
-
-1. Abrir o Docker Desktop.
-2. Acessar o menu **Images**.
-3. Pesquisar pela imagem desejada.
-4. Selecionar a imagem oficial do projeto.
-5. Clicar em **Pull** para realizar o download.
-
-Após a conclusão do download, a imagem ficará disponível localmente para criação do contêiner.
-
-O mesmo procedimento foi utilizado para obtenção das imagens do InfluxDB e Grafana.
-
-Após o download das imagens, os contêineres podem ser criados diretamente pela interface do Docker Desktop utilizando a opção **Run**, configurando apenas as portas de acesso de cada serviço.
-
----
-
-### 11. Acesso ao InfluxDB
+### 10. Acesso ao InfluxDB
 
 Acessar no navegador:
 
@@ -258,7 +327,7 @@ monitoramento_motores
 
 ---
 
-## 12. Geração do Token no InfluxDB
+## 11. Geração do Token no InfluxDB
 
 Após a configuração inicial, criar um token de acesso.
 
@@ -272,7 +341,7 @@ Esse token será utilizado pelo Node-RED para gravar dados no banco e pelo Grafa
 
 ---
 
-## 13. Instalação do Nó do InfluxDB no Node-RED
+## 12. Instalação do Nó do InfluxDB no Node-RED
 
 No Node-RED:
 
@@ -293,7 +362,7 @@ node-red-contrib-influxdb
 
 ---
 
-## 14. Importação do Fluxo Node-RED
+## 13. Importação do Fluxo Node-RED
 
 Importar o fluxo localizado em:
 
@@ -315,7 +384,7 @@ No Node-RED:
 
 ---
 
-## 15. Configuração do Nó MQTT
+## 14. Configuração do Nó MQTT
 
 Editar o nó MQTT do fluxo importado e preencher com as informações do broker HiveMQ Cloud criadas anteriormente:
 
@@ -335,7 +404,7 @@ Após a configuração, o Node-RED deverá conseguir receber as mensagens public
 
 ---
 
-## 16. Configuração do Nó InfluxDB
+## 15. Configuração do Nó InfluxDB
 
 Editar o nó InfluxDB no Node-RED e configurar:
 
@@ -358,7 +427,7 @@ http://influxdb:8086
 
 ---
 
-## 17. Tratamento dos Dados no Node-RED
+## 16. Tratamento dos Dados no Node-RED
 
 O fluxo do Node-RED recebe o payload publicado pelo ESP32, realiza validações e converte os dados para o formato adequado ao InfluxDB.
 
@@ -371,7 +440,7 @@ node-red/lwt.js
 
 ---
 
-### 18. Acesso ao Grafana
+### 17. Acesso ao Grafana
 
 Acessar no navegador:
 
@@ -390,7 +459,7 @@ Após o primeiro acesso, o Grafana solicitará a alteração da senha.
 
 ---
 
-## 19. Configuração da Fonte de Dados no Grafana
+## 18. Configuração da Fonte de Dados no Grafana
 
 No Grafana:
 
@@ -421,7 +490,7 @@ http://influxdb:8086
 
 ---
 
-## 20. Importação do Dashboard
+## 19. Importação do Dashboard
 
 Importar o dashboard localizado em:
 
